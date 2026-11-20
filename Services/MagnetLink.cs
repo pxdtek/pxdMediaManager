@@ -5,12 +5,12 @@ namespace pxdMediaManager.Services;
 
 /// <summary>
 /// magnet: links. Windows opens them with this app (registered per user, only when no other program has claimed
-/// them); the app sends each one through the usual category prompt and drops it into the target folder as a
-/// .magnet file, which qBittorrent's monitored folder picks up like a .torrent.
+/// them); the app sends each one through the usual category prompt and drops it into the chosen category's folder as
+/// a .magnet file. qBittorrent monitors each category folder and downloads into it.
 /// </summary>
 public sealed record MagnetLink(string Uri, string? Hash, string? DisplayName, long? Size)
 {
-    /// <summary>A name for the prompt, the .magnet file and the auto-move: the dn= name, else the info hash.</summary>
+    /// <summary>A name for the prompt and the .magnet file: the dn= name, else the info hash.</summary>
     public string Name => DisplayName ?? Hash ?? "magnet link";
 
     public static bool Looks(string? text) =>

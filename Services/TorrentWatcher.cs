@@ -308,7 +308,7 @@ public sealed class TorrentWatcher : IDisposable
 
     /// <summary>
     /// A magnet link Windows opened with this app: same category prompt as a .torrent, then a .magnet file (the link
-    /// as one line of text) goes into the target folder, which qBittorrent's monitored folder reads like a .torrent.
+    /// as one line of text) goes into the chosen category's folder, which qBittorrent monitors like a .torrent.
     /// </summary>
     public async Task HandleMagnetAsync(string text)
     {
@@ -322,8 +322,7 @@ public sealed class TorrentWatcher : IDisposable
         await _promptLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            var target = _settings.TargetFolder;
-            var result = await _prompt(magnet.Name, "Magnet link", target, true).ConfigureAwait(false);
+            var result = await _prompt(magnet.Name, "Magnet link", "The chosen category's folder (no category: " + _settings.TargetFolder + ")", true).ConfigureAwait(false);
             if (result.Choice is TorrentChoice.IgnoreOnce or TorrentChoice.IgnoreForever
                 || result.CategoryName == CategoryChoices.DeleteLabel)
             {
@@ -331,13 +330,25 @@ public sealed class TorrentWatcher : IDisposable
                 return;
             }
 
+            // The .magnet file goes straight into the category's folder: qBittorrent watches each category folder and
+            // downloads into it, so there is nothing to move afterwards. With no category it goes to the target folder.
+            var category = _settings.ActiveCategories.FirstOrDefault(c =>
+                string.Equals(c.Name, result.CategoryName, StringComparison.OrdinalIgnoreCase));
+            var target = category?.Path ?? _settings.TargetFolder;
             var targetDir = string.IsNullOrWhiteSpace(target)
                 ? null
                 : await Task.Run(() => NetworkPath.ToLocal(target)).ConfigureAwait(false);
             if (targetDir is null || !Directory.Exists(targetDir))
             {
-                Activity?.Invoke(ActivityKind.Error, "Target folder unreachable", string.IsNullOrWhiteSpace(target) ? "No target folder is set." : target);
+                Activity?.Invoke(ActivityKind.Error, category is null ? "Target folder unreachable" : $"Can't reach the {category.Name} folder",
+                    string.IsNullOrWhiteSpace(target) ? "No target folder is set." : target);
                 return;
+            }
+
+            if (category is not null)
+            {
+                _settings.LastCategory = category.Name;
+                _settings.Save();
             }
 
             var contentName = SafeName(magnet.DisplayName);
@@ -352,8 +363,7 @@ public sealed class TorrentWatcher : IDisposable
 
             _stats.Add(magnet.Size ?? 0);
             var detail = $"{(magnet.Size is > 0 ? StatsStore.FormatBytes(magnet.Size.Value) : "size unknown")}  →  {target}";
-            detail += QueueMove(result, contentName, magnet.Size, target);
-            Activity?.Invoke(ActivityKind.Success, "Magnet link sent", detail);
+            Activity?.Invoke(ActivityKind.Success, category is null ? "Magnet link sent" : $"Magnet link sent to {category.Name}", detail);
         }
         catch (Exception ex)
         {
