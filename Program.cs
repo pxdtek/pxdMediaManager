@@ -28,8 +28,9 @@ internal static class Program
 
         if (!AcquireSingleInstance())
         {
-            // Already running (maybe with its tray icon hidden): open that copy's window instead.
-            Services.SingleInstance.SignalRunning();
+            // Already running (maybe with its tray icon hidden): open that copy's window instead, or hand it the
+            // magnet link Windows started us with.
+            Services.SingleInstance.SignalRunning(magnet: args.FirstOrDefault(Services.MagnetLink.Looks));
             return;
         }
 

@@ -14,7 +14,7 @@ public sealed class TorrentWatcher : IDisposable
     private readonly AppSettings _settings;
     private readonly StatsStore _stats;
     private readonly CompletionMover _mover;
-    private readonly Func<string, string, string, Task<ChoiceResult>> _prompt;
+    private readonly Func<string, string, string, bool, Task<ChoiceResult>> _prompt;   // name, from, to, is a magnet link
     private readonly object _watcherLock = new();
     private readonly HashSet<string> _inFlight = new(AppSettings.PathComparer);
 
@@ -27,7 +27,7 @@ public sealed class TorrentWatcher : IDisposable
         AppSettings settings,
         StatsStore stats,
         CompletionMover mover,
-        Func<string, string, string, Task<ChoiceResult>> prompt)
+        Func<string, string, string, bool, Task<ChoiceResult>> prompt)
     {
         _settings = settings;
         _stats = stats;
@@ -272,7 +272,7 @@ public sealed class TorrentWatcher : IDisposable
                 return;
 
             var target = _settings.TargetFolder;
-            var result = await _prompt(name, _settings.WatchFolder, target).ConfigureAwait(false);
+            var result = await _prompt(name, _settings.WatchFolder, target, false).ConfigureAwait(false);
             var choice = result.Choice;
 
             // "Delete torrent file" in the dropdown wins over either Transfer button (ignoring still just ignores).
@@ -304,6 +304,88 @@ public sealed class TorrentWatcher : IDisposable
         {
             _promptLock.Release();
         }
+    }
+
+    /// <summary>
+    /// A magnet link Windows opened with this app: same category prompt as a .torrent, then a .magnet file (the link
+    /// as one line of text) goes into the target folder, which qBittorrent's monitored folder reads like a .torrent.
+    /// </summary>
+    public async Task HandleMagnetAsync(string text)
+    {
+        var magnet = MagnetLink.Parse(text);
+        if (magnet is null)
+        {
+            Activity?.Invoke(ActivityKind.Warning, "Magnet link not understood", "It has no BitTorrent info hash.");
+            return;
+        }
+
+        await _promptLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var target = _settings.TargetFolder;
+            var result = await _prompt(magnet.Name, "Magnet link", target, true).ConfigureAwait(false);
+            if (result.Choice is TorrentChoice.IgnoreOnce or TorrentChoice.IgnoreForever
+                || result.CategoryName == CategoryChoices.DeleteLabel)
+            {
+                Activity?.Invoke(ActivityKind.Info, "Magnet link cancelled", magnet.Name);
+                return;
+            }
+
+            var targetDir = string.IsNullOrWhiteSpace(target)
+                ? null
+                : await Task.Run(() => NetworkPath.ToLocal(target)).ConfigureAwait(false);
+            if (targetDir is null || !Directory.Exists(targetDir))
+            {
+                Activity?.Invoke(ActivityKind.Error, "Target folder unreachable", string.IsNullOrWhiteSpace(target) ? "No target folder is set." : target);
+                return;
+            }
+
+            var contentName = SafeName(magnet.DisplayName);
+            var dest = UniquePath(Path.Combine(targetDir, (contentName ?? magnet.Hash!) + ".magnet"));
+            await Task.Run(() =>
+            {
+                // Written under a temporary name so the client never reads a half-written file.
+                var temp = dest + ".tmp";
+                File.WriteAllText(temp, magnet.Uri + "\n");
+                File.Move(temp, dest);
+            }).ConfigureAwait(false);
+
+            _stats.Add(magnet.Size ?? 0);
+            var detail = $"{(magnet.Size is > 0 ? StatsStore.FormatBytes(magnet.Size.Value) : "size unknown")}  →  {target}";
+            detail += QueueMove(result, contentName, magnet.Size, target);
+            Activity?.Invoke(ActivityKind.Success, "Magnet link sent", detail);
+        }
+        catch (Exception ex)
+        {
+            Activity?.Invoke(ActivityKind.Error, "Magnet link failed", ex.Message);
+        }
+        finally
+        {
+            _promptLock.Release();
+        }
+    }
+
+    /// <summary>Queues the finished download for filing into the chosen category; returns a note for the activity log.</summary>
+    private string QueueMove(ChoiceResult result, string? contentName, long? size, string target)
+    {
+        var category = _settings.ActiveCategories.FirstOrDefault(c =>
+            string.Equals(c.Name, result.CategoryName, StringComparison.OrdinalIgnoreCase));
+        if (category is null)
+            return "";
+        if (contentName is null)
+            return "  ·  couldn't read the torrent's name, so it won't be auto-moved";
+
+        _settings.LastCategory = category.Name;
+        _settings.Save();
+        _mover.Track(new PendingMove
+        {
+            Name = contentName,
+            CategoryName = category.Name,
+            CategoryPath = category.Path,
+            SourceRoot = target,
+            ExpectedBytes = size ?? 0,
+        });
+        return $"  ·  will move to {category.Name} when finished";
     }
 
     /// <summary>Sends one torrent to the target folder and queues its finished download for the chosen category.</summary>
@@ -346,31 +428,7 @@ public sealed class TorrentWatcher : IDisposable
             var sizeText = size is > 0 ? StatsStore.FormatBytes(size.Value) : "size unknown";
             var detail = $"{sizeText}  →  {target}";
 
-            // Queue the finished download for automatic filing into the chosen category.
-            var category = _settings.ActiveCategories.FirstOrDefault(c =>
-                string.Equals(c.Name, result.CategoryName, StringComparison.OrdinalIgnoreCase));
-            if (category is not null)
-            {
-                var contentName = SafeName(meta?.Name);
-                if (contentName is null)
-                {
-                    detail += "  ·  couldn't read the torrent's name, so it won't be auto-moved";
-                }
-                else
-                {
-                    _settings.LastCategory = category.Name;
-                    _settings.Save();
-                    _mover.Track(new PendingMove
-                    {
-                        Name = contentName,
-                        CategoryName = category.Name,
-                        CategoryPath = category.Path,
-                        SourceRoot = target,
-                        ExpectedBytes = size ?? 0,
-                    });
-                    detail += $"  ·  will move to {category.Name} when finished";
-                }
-            }
+            detail += QueueMove(result, SafeName(meta?.Name), size, target);
 
             Activity?.Invoke(
                 ActivityKind.Success,

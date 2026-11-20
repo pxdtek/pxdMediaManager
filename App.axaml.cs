@@ -60,11 +60,22 @@ public partial class App : Application
             _main.TrayIconSwitched += visible => _trayLink.Set(visible);
             _main.QuitRequested += Quit;
             // Starting the exe again opens this copy's window (the only way in when the tray icon is hidden).
-            SingleInstance.Listen(() => Dispatcher.UIThread.Post(_main.ShowFromTray));
+            // A magnet link clicked while we're running arrives the same way (Windows starts a second copy with it).
+            SingleInstance.Listen(() => Dispatcher.UIThread.Post(_main.ShowFromTray), m => _ = _watcher.HandleMagnetAsync(m));
             _watcher.Start();
             _mover.Start();
             _stats.Start();
             _ = ScanExistingAsync();
+
+            if (OperatingSystem.IsWindows() && Environment.ProcessPath is { } exe
+                && !exe.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase)
+                && Environment.GetEnvironmentVariable("PXDMM_DATA_DIR") is not { Length: > 0 }
+                && MagnetLink.RegisterHandler(exe) is { } registered)
+                _main.AddActivity(ActivityKind.Info, registered, "Clicking one on a website opens the category prompt.");
+
+            // Started by clicking a magnet link while the app wasn't running.
+            if (Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(MagnetLink.Looks) is { } startMagnet)
+                _ = _watcher.HandleMagnetAsync(startMagnet);
 
             // Start hidden in the tray unless the app still needs configuring. The window is deliberately not
             // registered as lifetime.MainWindow: Avalonia shows that one automatically at startup.
@@ -118,10 +129,10 @@ public partial class App : Application
         TrayIcon.SetIcons(this, new TrayIcons { _tray });
     }
 
-    private Task<ChoiceResult> PromptAsync(string fileName, string from, string to) =>
+    private Task<ChoiceResult> PromptAsync(string fileName, string from, string to, bool magnet) =>
         Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            var dialog = new ChoiceDialog(fileName, from, to, _settings.ActiveCategories, _settings.LastCategory, _main.ShowSettings)
+            var dialog = new ChoiceDialog(fileName, from, to, _settings.ActiveCategories, _settings.LastCategory, _main.ShowSettings, magnet)
             {
                 Icon = _main.Icon,
             };

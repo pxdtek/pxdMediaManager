@@ -107,6 +107,17 @@ public static class SelfTest
                 AppPaths.DataDir);
         });
 
+        // Magnet links: what the prompt, the .magnet file and the auto-move are named from.
+        Try("magnet", () =>
+        {
+            var m = MagnetLink.Parse("magnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567&dn=Some.Show.S01E02.1080p+WEB&xl=1048576&tr=udp%3A%2F%2Ftracker.example%3A1337");
+            Check("magnet: name, hash and size read", m is { DisplayName: "Some.Show.S01E02.1080p WEB", Hash: "0123456789ABCDEF0123456789ABCDEF01234567", Size: 1048576 }, m?.ToString() ?? "null");
+            var bare = MagnetLink.Parse("  MAGNET:?xt=urn:btih:abc123  ");
+            Check("magnet: no dn falls back to the hash", bare is { DisplayName: null, Name: "abc123" }, bare?.ToString() ?? "null");
+            Check("magnet: not a magnet / no hash", MagnetLink.Parse("https://example.com/x.torrent") is null && MagnetLink.Parse("magnet:?dn=x") is null
+                && !MagnetLink.Looks("--show"));
+        });
+
         // The pxd Toolkit link, against a test copy of the shared folder.
         Try("toolkit link", () =>
         {

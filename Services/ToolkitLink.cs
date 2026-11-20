@@ -28,8 +28,11 @@ public static class SingleInstance
 
     private static string PipeName => Name + ".show." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Environment.UserName)))[..8];
 
-    /// <summary>Listens (on a background thread) for later starts of the exe; <paramref name="show"/> is called for each one.</summary>
-    public static void Listen(Action show)
+    /// <summary>
+    /// Listens (on a background thread) for later starts of the exe; <paramref name="show"/> is called for each plain
+    /// start, <paramref name="magnet"/> for a start that carried a magnet link (Windows opening one with this app).
+    /// </summary>
+    public static void Listen(Action show, Action<string>? magnet = null)
     {
         var thread = new Thread(() =>
         {
@@ -39,7 +42,16 @@ public static class SingleInstance
                 {
                     using var server = new NamedPipeServerStream(PipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly);
                     server.WaitForConnection();
-                    server.ReadByte();
+                    // 1 = open the window; 2 + UTF-8 text = a magnet link.
+                    if (server.ReadByte() == 2)
+                    {
+                        using var reader = new StreamReader(server, Encoding.UTF8);
+                        var text = reader.ReadToEnd();
+                        if (magnet is not null && text.Length is > 0 and < 64 * 1024)
+                            magnet(text);
+                        continue;
+                    }
+
                     show();
                 }
                 catch
@@ -56,13 +68,23 @@ public static class SingleInstance
     }
 
     /// <summary>Asks the running copy to open its window. False if it didn't answer.</summary>
-    public static bool SignalRunning(int timeoutMs = 3000)
+    public static bool SignalRunning(int timeoutMs = 3000, string? magnet = null)
     {
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             client.Connect(timeoutMs);
-            client.WriteByte(1);
+            if (magnet is null)
+            {
+                client.WriteByte(1);
+            }
+            else
+            {
+                client.WriteByte(2);
+                var bytes = Encoding.UTF8.GetBytes(magnet);
+                client.Write(bytes, 0, bytes.Length);
+            }
+
             client.Flush();
             return true;
         }

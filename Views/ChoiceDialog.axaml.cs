@@ -22,7 +22,8 @@ public partial class ChoiceDialog : Window
         string to,
         IReadOnlyList<Category> categories,
         string? lastCategory,
-        Action openSettings) : this()
+        Action openSettings,
+        bool magnet = false) : this()
     {
         this.FindControl<Avalonia.Controls.Shapes.Path>("Spade")!.Data = SpadeIcon.Geometry;
         this.FindControl<TextBlock>("FileNameText")!.Text = fileName;
@@ -33,7 +34,8 @@ public partial class ChoiceDialog : Window
         box.Items.Add(NoMove);
         foreach (var c in categories)
             box.Items.Add(c.Name);
-        box.Items.Add(CategoryChoices.DeleteLabel);
+        if (!magnet)
+            box.Items.Add(CategoryChoices.DeleteLabel);
         // Default to whatever was used last time, since torrents usually come in runs of the same kind.
         box.SelectedItem = categories.Any(c => c.Name == lastCategory) ? lastCategory : NoMove;
 
@@ -48,6 +50,17 @@ public partial class ChoiceDialog : Window
         Wire("TransferButton", TorrentChoice.TransferOnly);
         Wire("IgnoreOnceButton", TorrentChoice.IgnoreOnce);
         Wire("IgnoreForeverButton", TorrentChoice.IgnoreForever);
+
+        if (magnet)
+        {
+            // A magnet link has no local file to keep or delete, and nothing to ignore forever: send it or don't.
+            this.FindControl<TextBlock>("HeadingText")!.Text = "Magnet link opened";
+            this.FindControl<TextBlock>("SubheadingText")!.Text = "Send it to the download folder?";
+            this.FindControl<Button>("TransferDeleteButton")!.Content = "Send to download folder";
+            this.FindControl<Button>("TransferButton")!.IsVisible = false;
+            this.FindControl<Button>("IgnoreOnceButton")!.Content = "Cancel";
+            this.FindControl<Button>("IgnoreForeverButton")!.IsVisible = false;
+        }
 
         // Closing the window any other way counts as "ignore this time".
         Closed += (_, _) => _result.TrySetResult(new ChoiceResult(TorrentChoice.IgnoreOnce, null));

@@ -22,8 +22,8 @@
         </Viewbox>
       </Border>
       <StackPanel VerticalAlignment="Center" Spacing="2">
-        <TextBlock Text="New torrent detected" FontSize="16" FontWeight="SemiBold" />
-        <TextBlock Text="Choose what to do with it" Classes="muted" />
+        <TextBlock x:Name="HeadingText" Text="New torrent detected" FontSize="16" FontWeight="SemiBold" />
+        <TextBlock x:Name="SubheadingText" Text="Choose what to do with it" Classes="muted" />
       </StackPanel>
     </StackPanel>
 
