@@ -284,6 +284,13 @@
                 </Grid>
                 <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap"
                            Text="Works with pxd Toolkit, which can turn the icon on and off too. With the icon hidden the app keeps running: start it again, or open it from pxd Toolkit, to bring this window back. Closing this window leaves the app running; Quit stops it." />
+                <Border Height="1" Margin="0,8" Background="{StaticResource BorderBrush2}" />
+                <TextBlock Text="FEEDBACK AND SUPPORT" Classes="label" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"
+                             Text="Report a problem, ask a question or suggest an idea. You get a ticket to follow, and an answer by email if you leave one. Your API keys are never sent." />
+                  <Button x:Name="FeedbackButton" Grid.Column="1" Content="Send feedback" />
+                </Grid>
               </StackPanel>
 
               <Border Height="1" Background="{StaticResource BorderBrush2}" />

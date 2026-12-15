@@ -115,6 +115,9 @@ public partial class App : Application
         var scan = new NativeMenuItem("Scan Downloads for torrents");
         scan.Click += (_, _) => _ = ScanExistingAsync();
 
+        var feedback = new NativeMenuItem("Send feedback…");
+        feedback.Click += (_, _) => Feedback.Show(_main);
+
         var exit = new NativeMenuItem("Quit");
         exit.Click += (_, _) => Quit();
 
@@ -123,7 +126,7 @@ public partial class App : Application
             Icon = icon,
             ToolTipText = "pxd Media Manager",
             IsVisible = TrayLink.Visible,
-            Menu = new NativeMenu { open, media, new NativeMenuItemSeparator(), scan, openWatch, openTarget, new NativeMenuItemSeparator(), exit },
+            Menu = new NativeMenu { open, media, new NativeMenuItemSeparator(), scan, openWatch, openTarget, new NativeMenuItemSeparator(), feedback, exit },
         };
         _tray.Clicked += (_, _) => _main.ShowFromTray();
         TrayIcon.SetIcons(this, new TrayIcons { _tray });
