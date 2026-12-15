@@ -47,6 +47,7 @@ pxd Media Manager sits in the tray and keeps things tidy: it sends new `.torrent
 - Opens from the library, the details window or the tray ("Open media…"), one window per item.
 
 ### Everywhere
+- **Send feedback** from Settings or the tray menu: report a problem, ask a question or suggest an idea without leaving the app. You get a ticket number and a page to follow it, plus an answer by email if you leave an address. Diagnostic info (app version, system and its settings, with every API key hidden) is included only if you leave it ticked, and you can read it first.
 - **Works with [pxd Toolkit](https://github.com/pxdtek/pxdToolkit)**, which can open the app and turn its tray icon on or off (the same switch is in **Settings → Tray icon**). With the icon hidden the app keeps running; start it again to bring its window back. Every window has the pxd title bar and opens where you last left it.
 
 ## Screenshots

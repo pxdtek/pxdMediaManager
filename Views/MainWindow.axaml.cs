@@ -77,6 +77,7 @@ public partial class MainWindow : Window
                 TrayIconSwitched?.Invoke(trayBox.IsChecked == true);
         };
         Button("QuitButton").Click += (_, _) => QuitRequested?.Invoke();
+        Button("FeedbackButton").Click += (_, _) => Feedback.Show(this);
 
         var library = this.FindControl<LibraryView>("LibraryPane")!;
         library.Initialize(_settings, OpenFolder, OpenInViewer);

@@ -150,6 +150,16 @@ public static class SelfTest
         // program (both temp folders): the same zip updates both, and the setup's own files are kept.
         Try("update: fake release", () => UpdateFromFakeRelease(Path.Combine(folder, "update"), Check));
 
+        // Send feedback: a ticket to a stand-in desk on this computer (never the real one), API keys hidden; no window here.
+        Try("send feedback", () =>
+        {
+            var data = Path.Combine(folder, "feedback");
+            Directory.CreateDirectory(data);
+            pxdStandard.pxdChrome.Configure(AppChrome.AppId, data);
+            var (ok, detail) = Feedback.SelfTest(data, drawWindow: false);
+            Check("send feedback: ticket sent to a stand-in desk and remembered", ok, detail);
+        });
+
         // Where updates come from (nothing is fetched here): pxdtek.com first, GitHub when that fails.
         Try("update: sources", () =>
         {
