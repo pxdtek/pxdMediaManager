@@ -289,7 +289,10 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                   <TextBlock Classes="muted" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"
                              Text="Report a problem, ask a question or suggest an idea. You get a ticket to follow, and an answer by email if you leave one. Your API keys are never sent." />
-                  <Button x:Name="FeedbackButton" Grid.Column="1" Content="Send feedback" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="DonateButton" Classes="ghost" />
+                    <Button x:Name="FeedbackButton" Content="Send feedback" />
+                  </StackPanel>
                 </Grid>
               </StackPanel>
 

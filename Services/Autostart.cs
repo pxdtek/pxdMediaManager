@@ -29,6 +29,10 @@ public static class Autostart
     {
         try
         {
+            if (pxdStore.IsPackaged)   // the Store edition: the package's StartupTask
+                return pxdStore.StartsAtSignIn(AppName)
+                    ? new AutostartStatus(AutostartState.Enabled, "Starts automatically when you sign in.")
+                    : new AutostartStatus(AutostartState.Disabled, "Not set to start when you sign in.");
             var command = LaunchCommand();
             if (command is null)
                 return new AutostartStatus(AutostartState.Disabled, "Can't determine how this app was launched.");
@@ -47,6 +51,12 @@ public static class Autostart
 
     public static void Enable()
     {
+        if (pxdStore.IsPackaged)
+        {
+            pxdStore.SetStartAtSignIn(AppName, true);
+            return;
+        }
+
         var command = LaunchCommand() ?? throw new InvalidOperationException("Can't determine how this app was launched.");
 
         if (OperatingSystem.IsWindows())
@@ -74,6 +84,8 @@ public static class Autostart
     /// </summary>
     public static void MigrateFormer()
     {
+        if (pxdStore.IsPackaged)
+            return;
         try
         {
             // "dotnet pxdMediaManager.dll" (a development run) is never written into a login entry by a migration.
@@ -107,6 +119,12 @@ public static class Autostart
 
     public static void Disable()
     {
+        if (pxdStore.IsPackaged)
+        {
+            pxdStore.SetStartAtSignIn(AppName, false);
+            return;
+        }
+
         if (OperatingSystem.IsWindows())
         {
             using var key = Registry.CurrentUser.OpenSubKey(WindowsRunKey, writable: true);

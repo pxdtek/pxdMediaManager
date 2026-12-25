@@ -78,6 +78,13 @@ public partial class MainWindow : Window
         };
         Button("QuitButton").Click += (_, _) => QuitRequested?.Invoke();
         Button("FeedbackButton").Click += (_, _) => Feedback.Show(this);
+        var donate = Button("DonateButton");
+        donate.Content = pxdStandard.pxdStore.DonateLabel;
+        ToolTip.SetTip(donate, pxdStandard.pxdStore.DonateNote);
+        donate.Click += (_, _) =>
+        {
+            if (!pxdStandard.pxdStore.Donate()) AddActivity(ActivityKind.Warning, "Couldn't open a browser", "The page is " + pxdStandard.pxdStore.DonateUrl);
+        };
 
         var library = this.FindControl<LibraryView>("LibraryPane")!;
         library.Initialize(_settings, OpenFolder, OpenInViewer);

@@ -26,7 +26,7 @@ public static class Migration
     /// </summary>
     public static void SetupEntryVersion()
     {
-        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } exe)
+        if (!OperatingSystem.IsWindows() || pxdStore.IsPackaged || Environment.ProcessPath is not { } exe)
             return;
         try
         {

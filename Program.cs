@@ -16,8 +16,17 @@ internal static class Program
         // Update before anything else (Windows only; Linux copies skip it): the portable zip carries the same files the
         // setup program installs, so this updates both the portable copy and one installed by the setup program. A
         // no-op for --self-test, bin\ builds, PXD_NO_UPDATE=1, offline or a slow GitHub.
-        if (OperatingSystem.IsWindows() && pxdStandard.pxdUpdate.BeforeStart(UpdateRepo, UpdateAsset, args))
+        if (OperatingSystem.IsWindows() && !pxdStandard.pxdStore.IsPackaged && args.FirstOrDefault() != "--store-assets"
+            && pxdStandard.pxdUpdate.BeforeStart(UpdateRepo, UpdateAsset, args))
             return;   // the updated copy is starting with the same arguments
+
+        // Build step: the Store package's logos (packaging\build-msix.ps1).
+        if ((args is ["--store-assets", var a] ? a : null) is { } assetDir)
+        {
+            BuildAvaloniaApp().SetupWithoutStarting();
+            StoreAssets.WriteLogos(assetDir);
+            return;
+        }
 
         if (args.Length > 0 && args[0] == "--self-test")
         {

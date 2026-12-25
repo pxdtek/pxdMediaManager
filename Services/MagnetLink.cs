@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using Microsoft.Win32;
+using pxdStandard;
 
 namespace pxdMediaManager.Services;
 
@@ -68,6 +69,8 @@ public sealed record MagnetLink(string Uri, string? Hash, string? DisplayName, l
     [SupportedOSPlatform("windows")]
     public static string? RegisterHandler(string exePath)
     {
+        if (pxdStore.IsPackaged)
+            return null; // the Store package offers itself for magnet links (packaging\AppxManifest.xml)
         try
         {
             var command = $"\"{exePath}\" \"%1\"";
